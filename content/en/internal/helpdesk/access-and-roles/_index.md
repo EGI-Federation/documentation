@@ -38,7 +38,7 @@ tasks.
 the roles management to EGI Check-in.**
 
 If users require a role with greater privileges than the default role, they
-should create a service request ticket for the TPM group, who will forward the
+should create a service request ticket for the "First Level Support (TPM)" group, who will forward the
 ticket to the appropriate second-level group. Users who have advanced
 privileges already can submit their service requests regarding the helpdesk
 portal directly to "Second Level › Services › EGI Services and Service
