@@ -38,12 +38,12 @@ tasks.
 the roles management to EGI Check-in.**
 
 If users require a role with greater privileges than the default role, they
-should create a service request ticket for the TPM group, who will forward the
-ticket to the appropriate second-level group. Users who have advanced
-privileges already can submit their service requests regarding the helpdesk
-portal directly to "Second Level › Services › EGI Services and Service
-Components › Helpdesk (GGUS)" (start typing "ggus" in the group field for quick
-access).
+should create a service request ticket for the "First Level Support (TPM)"
+group, who will forward the ticket to the appropriate second-level group.
+Users who have advanced privileges already can submit their service requests
+regarding the helpdesk portal directly to "Second Level › Services › EGI
+Services and Service Components › Helpdesk (GGUS)" (start typing "ggus" in
+the group field for quick access).
 
 ### How to check your roles
 
@@ -64,7 +64,7 @@ users with the default role)**:
   - Permissions:
     - Basic ticket submission interface (only group and site fields are
     available).
-    - Ticket submission only to TPM and NGIs.
+    - Ticket submission only to First Level Support and NGIs.
     - Visibility of only your own tickets.
 - **GGUS User**
   - Users who need read-only access to others' tickets, but with limited editing
@@ -72,7 +72,8 @@ users with the default role)**:
   - Permissions:
     - Enhanced ticket submission interface (category, ticket area, priority,
     affected vo, notified groups).
-    - Ticket submission to TPM, NGIs, Second Level and Other Infrastructures.
+    - Ticket submission to First Level Support, NGIs, Second Level and Other
+    Infrastructures.
     - Read-only access to all tickets.
     - (in development) Limited access to personal information such as names and
   email addresses.
@@ -99,9 +100,11 @@ users.
     - Ability to submit **[Team tickets](../features/team-tickets/)**
     on behalf of a VO.
   - Use Case: Users representing teams and submitting team-related tickets.
-- **TPM ([Ticket Process Manager](https://confluence.egi.eu/x/F4a_Bw))**
+- **First Level Support
+(Former [Ticket Process Manager](https://confluence.egi.eu/x/F4a_Bw))**
   - Permissions:
-    - Additional section in the Overview showing tickets submitted to the TPM.
+    - Additional section in the Overview showing tickets submitted to the
+    First Level Support.
   - Use Case: Users who are involved in the First Level Support activity.
 - **Alarm**
   - Permissions:
@@ -124,4 +127,4 @@ If you have any issues with roles or general questions regarding the EGI
 helpdesk, please submit a ticket to the group "Second Level › Services › EGI
 Services and Service Components › Helpdesk (GGUS)" (start typing "ggus" in the
 group field for quick access), or, if this group is not available to you,
-submit a ticket to the TPM.
+submit a ticket to the First Level Support.
