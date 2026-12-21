@@ -332,10 +332,10 @@ so the Horizon access works, and&lt;/li>
 &lt;li>Add &lt;a href="https://github.com/OpenIDC/mod_oauth2">&lt;code>mod_oauth2&lt;/code>&lt;/a> for enabling access
 through CLI/API with EGI tokens.&lt;/li>
 &lt;/ul>
-&lt;h4 id="mod_auth_openidc-configuration">&lt;code>mod_auth_openidc&lt;/code> configuration&lt;/h4>
+&lt;h3 id="mod_auth_openidc-configuration">&lt;code>mod_auth_openidc&lt;/code> configuration&lt;/h3>
 &lt;p>First, create a directory to host each of the providers configuration, in our
 case we will use &lt;code>/var/lib/apache2/oidc/metadata&lt;/code>, but adapt this to your
-specific needs. Ensure this directory is writable by the user running apache:&lt;/p>
+specific needs. Ensure this directory is writeable by the user running apache:&lt;/p>
 &lt;div class="highlight">&lt;pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;">&lt;code class="language-shell" data-lang="shell">&lt;span style="display:flex;">&lt;span>mkdir -p /var/lib/apache2/oidc/metadata
 &lt;/span>&lt;/span>&lt;span style="display:flex;">&lt;span>chown -R www-data:www-data /var/lib/apache2/oidc/metadata
 &lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;p>Set in your Apache configuration the &lt;code>OIDCMetadataDir&lt;/code> pointing to that
@@ -385,7 +385,7 @@ provider with &lt;code>openid&lt;/code> as protocol:&lt;/p>
 &lt;/span>&lt;/span>&lt;span style="display:flex;">&lt;span> &lt;span style="color:#204a87">Require&lt;/span> claim iss:https://aai.egi.eu/auth/realms/egi
 &lt;/span>&lt;/span>&lt;span style="display:flex;">&lt;span> &lt;span style="color:#204a87">Require&lt;/span> valid-user
 &lt;/span>&lt;/span>&lt;span style="display:flex;">&lt;span>&lt;span style="color:#204a87;font-weight:bold">&amp;lt;/Location&amp;gt;&lt;/span>
-&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;h4 id="mod_auth2-configuration">&lt;code>mod_auth2&lt;/code> configuration&lt;/h4>
+&lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;h3 id="mod_auth2-configuration">&lt;code>mod_auth2&lt;/code> configuration&lt;/h3>
 &lt;p>&lt;code>mod_auth2&lt;/code> will handle OAuth tokens when users hit your Keystone from API/CLI.
 It&amp;rsquo;s available from
 &lt;a href="https://github.com/OpenIDC/mod_oauth2">mod_auth2 GitHub repository&lt;/a> and can be
@@ -400,7 +400,7 @@ the right location. For &lt;code>egi.eu&lt;/code> identity provider:&lt;/p>
 &lt;/span>&lt;/span>&lt;span style="display:flex;">&lt;span>&lt;span style="color:#204a87;font-weight:bold">&amp;lt;/Location&amp;gt;&lt;/span>
 &lt;/span>&lt;/span>&lt;/code>&lt;/pre>&lt;/div>&lt;p>You should add similar entries for other identity providers that you need to
 support.&lt;/p>
-&lt;h4 id="horizon-configuration-1">Horizon configuration&lt;/h4>
+&lt;h3 id="horizon-configuration-1">Horizon configuration&lt;/h3>
 &lt;p>In your Horizon configuration, set the list of providers and their mappings:&lt;/p>
 &lt;div class="highlight">&lt;pre tabindex="0" style="background-color:#f8f8f8;-moz-tab-size:4;-o-tab-size:4;tab-size:4;">&lt;code class="language-python" data-lang="python">&lt;span style="display:flex;">&lt;span>&lt;span style="color:#8f5902;font-style:italic"># this is the list that will show up in the dropdown menu&lt;/span>
 &lt;/span>&lt;/span>&lt;span style="display:flex;">&lt;span>&lt;span style="color:#000">WEBSSO_CHOICES&lt;/span> &lt;span style="color:#ce5c00;font-weight:bold">=&lt;/span> &lt;span style="color:#000;font-weight:bold">(&lt;/span>

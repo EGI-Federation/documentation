@@ -96,6 +96,7 @@ Information System. There is no need to run a BDII for cloud providers.
 OCCI is no longer in use in FedCloud.&lt;/p>
 &lt;/li>
 &lt;/ul></description></item><item><title>Providers: OpenStack</title><link>/providers/cloud-compute/openstack/</link><pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate><guid>/providers/cloud-compute/openstack/</guid><description>
+&lt;!-- cSpell:words Ussuri -->
 &lt;p>This section provides information on how to set up a Resource Centre providing
 cloud resources in the EGI infrastructure. Integration with FedCloud requires a
 &lt;em>working OpenStack installation&lt;/em> as a pre-requirement. EGI supports any recent
