@@ -16,12 +16,19 @@ two-step process:
    production instance of EGI Check-in to allow members of the EGI User
    Community to access your service.
 
+## Prerequisites
+
+This documentation assumes you have working Keystone deployment behind an HTTP
+server (Apache is used in this documentation, but other options should work if
+there is OpenID connect/OAuth2.0 support).
+
+Keystone must be accessible through HTTPS.
+
 ## Registration into Check-in demo instance
 
-Before your service can use the EGI Check-in OIDC Provider for user login, you
-need to register a client through the
-[EGI Federation Registry](https://aai.egi.eu/federation) in order to obtain
-OAuth2.0 credentials and register one or more redirect URIs.
+As a first step, you need to register a new client in the
+[EGI Federation Registry](https://aai.egi.eu/federation) to obtain the OAuth2.0
+credentials for your site.
 
 Make sure that you fill in the following options:
 
@@ -36,10 +43,8 @@ Make sure that you fill in the following options:
   > - Set redirect URL to
   >   `https://<your keystone endpoint>/v3/auth/OS-FEDERATION/websso/openid/redirect`.
   >   Recent versions of OpenStack may deploy Keystone at `/identity/`, be sure
-  >   to include that in the `<your keystone endpoint>` part of the URL if
-  >   needed.
-  > - Enable _openid_, _profile_, _email_, _eduperson_entitlement_ in the
-  >   **Scope** field
+  >   to use the right URL.
+  > - Enable _openid_, _profile_, _email_, _entitlements_ in the **Scope** field
   > - Enable _authorization code_ in the **Grant Types** field
   > - Set _Proof Key for Code Exchange (PKCE) Code Challenge Method_ to _SHA-256
   >   hash algorithm (recommended)_
@@ -48,97 +53,21 @@ Make sure that you fill in the following options:
 
 Submit the request for review by the Check-in operations team. Once the request
 has been approved, you will get a client ID and client secret. Save them for the
-following steps
+following steps.
 
-## Keystone setup
+## Apache setup
 
-### Pre-requisites
+Keystone relies on Apache's OpenID Connect. This documentation uses
+[mod_auth_openidc](https://github.com/OpenIDC/mod_auth_openidc).
 
-1. Keystone must run as a WSGI application behind an HTTP server (Apache is used
-   in this documentation, but any server should be possible if it has OpenID
-   connect/OAuth2.0 support). Keystone project has deprecated eventlet, so you
-   should be already running Keystone in such way.
-1. Keystone must be run with SSL
-1. You need to install
-   [mod_auth_openidc](https://github.com/pingidentity/mod_auth_openidc) for
-   adding support for OpenID Connect to Apache.
-
-{{% alert title="IGTF CAs" color="info" %}} EGI monitoring checks that your
-Keystone accepts clients with certificates from the IGTF CAs. Please ensure that
-your server is configured with the correct Certificate and Revocation path:
-
-For Apache HTTPd
-
-: HTTPd is able to use CAs and CRLs contained in a directory:
-
-```ApacheConf
-SSLCACertificatePath    /etc/grid-security/certificates
-SSLCARevocationPath     /etc/grid-security/certificates
-```
-
-For haproxy
-
-: CA and CRLS have to be bundled into one file.
-
-Client verification should be set as optional otherwise accepted CAs won\'t be
-presented to the EGI monitoring:
-
-  <!-- markdownlint-disable line-length -->
-
-```plaintext
-# crt: concatenated cert, key and CA
-# ca-file: all IGTF CAs, concatenated as one file
-# crl-file: all IGTF CRLs, concatenated as one file
-# verify: enable optional X.509 client authentication
-bind XXX.XXX.XXX.XXX:443 ssl crt /etc/haproxy/certs/host-cert-with-key-and-ca.pem ca-file /etc/haproxy/certs/igtf-cas-bundle.pem crl-file /etc/haproxy/certs/igtf-crls-bundle.pem verify optional
-```
-
-  <!-- markdownlint-enable line-length -->
-
-For nginx
-
-: CA and CRLS have to be bundled into one file.
-
-Client verification should be set as optional otherwise accepted CAs won\'t be
-presented to the EGI monitoring:
-
-```Nginx configuration file
-ssl_client_certificate /etc/ssl/certs/igtf-cas-bundle.pem;
-ssl_crl /etc/ssl/certs/igtf-crls-bundle.pem;
-ssl_verify_client optional;
-```
-
-Managing IGTF CAs and CRLs
-
-: IGTF CAs can be obtained from UMD, you can find repository files for your
-distribution at
-[EGI CA repository](https://repository.egi.eu/sw/production/cas/1/current/)
-
-IGTF CAs and CRLs can be bundled using the examples command hereafter.
-
-Please update CAs bundle after IGTF updates, and CRLs bundle after each CRLs
-update made by fetch-crl:
-
-```shell
-cat /etc/grid-security/certificates/*.pem > /etc/haproxy/certs/igtf-cas-bundle.pem
-cat /etc/grid-security/certificates/*.r0 > /etc/haproxy/certs/igtf-crls-bundle.pem
-# Some CRLs files are not ending with a new line
-# Ensuring that CRLs markers are separated by a line feed
-perl -pe 's/----------/-----\n-----/' -i /etc/haproxy/certs/igtf-crls-bundle.pem
-```
-
-{{% /alert %}}
-
-## Apache Configuration
-
-Include this configuration on the Apache config for the virtual host of your
-Keystone service, using the client ID and secret obtained above:
+You can find below a sample configuration for your virtual host in Apache, using
+the client ID and secret obtained in the Federation Registry:
 
 ```ApacheConf
 OIDCResponseType "code"
 OIDCClaimPrefix "OIDC-"
 OIDCClaimDelimiter ;
-OIDCScope "openid profile email eduperson_entitlement"
+OIDCScope "openid profile email entitlements"
 OIDCProviderMetadataURL https://aai-demo.egi.eu/auth/realms/egi/.well-known/openid-configuration
 # PKCE method
 OIDCPKCEMethod S256
@@ -166,7 +95,15 @@ OIDCCacheShmEntrySizeMax 65536
 </Location>
 ```
 
-If you have multiple keystone hosts, configure an alternative caching mechanism
+Be sure to enable the `mod_auth_oidc` module in Apache, in Ubuntu:
+
+```shell
+sudo a2enmod auth_openidc
+```
+
+### Multiple Keystone servers
+
+If you have multiple keystone server, configure an alternative caching mechanism
 as per <https://github.com/zmartzone/mod_auth_openidc/wiki/Caching>
 
 For example, using memcache
@@ -174,12 +111,6 @@ For example, using memcache
 ```ApacheConf
 OIDCCacheType memcache
 OIDCMemCacheServers "memcache1 memcache2 memcache3"
-```
-
-Be sure to enable the `mod_auth_oidc` module in Apache, in Ubuntu:
-
-```shell
-sudo a2enmod auth_openidc
 ```
 
 {{% alert title="Note" color="info" %}} If running Keystone behind a proxy, make
@@ -194,182 +125,20 @@ http-request set-header X-Forwarded-Port %[dst_port]
 
 {{% /alert %}}
 
-### Multiple OIDC providers
+## Enable Keystone federation
 
-If your OpenStack deployment needs to support multiple identity providers
-(besides EGI Check-in) you will need to configure `mod_auth_openidc` to support
-[multiple providers](https://github.com/zmartzone/mod_auth_openidc/wiki/Multiple-Providers#discovery)
-and use an OAuth2.0 token introspection proxy like
-[ESACO](https://github.com/indigo-iam/esaco).
-
-#### `mod_auth_openidc` configuration
-
-First, create a directory to host each of the providers configuration, in our
-case we will use `/var/lib/apache2/oidc/metadata`, but adapt this to your
-specific needs. Ensure this directory is writable by the user running apache:
-
-```shell
-mkdir -p /var/lib/apache2/oidc/metadata
-chown -R www-data:www-data /var/lib/apache2/oidc/metadata
-```
-
-Set in your Apache configuration the `OIDCMetadataDir` pointing to that
-directory
-
-```ApacheConf
-OIDCMetadataDir /var/lib/apache2/oidc/metadata
-```
-
-You may remove the `OIDCProviderMetadataURL`, `OIDCClientID` and
-`OIDCClientSecret` options from the Apache configuration as these will be now
-set in new files created in the metadata directory. For every provider you will
-support, you need to create 3 files:
-
-1. `<urlencoded-issuer-value-with-https-prefix-and-trailing-slash-stripped>.provider`
-   with the OpenID Connect Discovery OP JSON metadata. The easiest way to create
-   this file is getting its content from the OIDC server itself. For EGI
-   Check-in:
-
-   ```shell
-   curl https://aai-demo.egi.eu/auth/realms/egi/.well-known/openid-configuration > \
-        /var/lib/apache2/oidc/metadata/aai-demo.egi.eu%2Foidc.provider
-   ```
-
-1. `<urlencoded-issuer-value-with-https-prefix-and-trailing-slash-stripped>.client`
-   with the client credentials. For EGI Check-in
-   (`aai-demo.egi.eu%2Foidc.client`):
-
-   ```json
-   {
-     "client_id": "<your client id>",
-     "client_secret": "<your secret id>"
-   }
-   ```
-
-1. `<urlencoded-issuer-value-with-https-prefix-and-trailing-slash-stripped>.conf`
-   with any extra configuration for the provider. This may not be needed if all
-   your providers are similar. For example to specify the scopes to use for
-   Check-in, use a `aai-demo.egi.eu%2Foidc.conf` as follows:
-
-   ```json
-   {
-     "scope": "openid email profile eduperson_entitlement",
-     "pkce_method": "S256"
-   }
-   ```
-
-Now add for the providers you support new configuration in Apache to facilitate
-the use of the dashboard. This is for a configuration of an `egi.eu` identity
-provider with `openid` as protocol:
-
-```ApacheConf
-<Location ~ "/v3/auth/OS-FEDERATION/identity_providers/egi.eu/protocols/openid/websso">
-        AuthType openid-connect
-        # This is your Redirect URI with a new iss=<your idp iss> option added
-        OIDCDiscoverURL https://<your keystone endpoint>/v3/auth/OS-FEDERATION/websso/openid/redirect?iss=https%3A%2F%2Faai-demo.egi.eu%2Foidc%2F
-        # Ensure that the user is authenticated with the expected iss
-        Require claim iss:https://aai-demo.egi.eu/auth/realms/egi
-        Require valid-user
-</Location>
-```
-
-#### ESACO configuration
-
-ESACO will handle OAuth tokens when users hit your Keystone from API/CLI. It
-needs to run as a daemon that listens (by default) on port 8156. We will use
-docker for facilitating the deployment:
-
-1. Create a yaml file with the configuration of the different providers
-   (`application.yaml`):
-
-   ```yaml
-   oidc:
-     clients:
-       - issuer-url: https://aai-demo.egi.eu/auth/realms/egi
-         client-id: "<your check-in client id>"
-         client-secret: "<your check-in client secret>"
-       - issuer-url: <another idp>
-         client-id: "<your client id for second idp>"
-         client-secret: "<your client secret for second idp>"
-   ```
-
-1. Create a environment file with the ESACO credentials you want to use
-   (`esaco.env`):
-
-   ```shell
-   # User name credential requested from clients introspecting tokens
-   ESACO_USER_NAME=<esaco user name>
-
-   # Password  credential requested from clients introspecting tokens
-   ESACO_USER_PASSWORD=<esaco password>
-   ```
-
-1. Run the ESACO server (adapt this as it better fits to run on your servers and
-   make it run permanently):
-
-   ```shell
-   docker run -p 8156:8156 -d -env-file=esaco.env \
-              -v application.yml:/esaco/config/application.yml:ro \
-              indigoiam/esaco:latest
-   ```
-
-1. Configure Keystone's Apache to use ESACO as OAuth introspection endpoint:
-
-   ```ApacheConf
-   # point this to the host where ESACO is running
-   OIDCOAuthIntrospectionEndpoint http://localhost:8156/introspect
-   OIDCOAuthClientID              <esaco user name>
-   OIDCOAuthClientSecret          <esaco password>
-   OIDCIDTokenIatSlack            3600
-   ```
-
-1. Configure also the locations in Apache that should use OAuth:
-
-   ```ApacheConf
-   <Location ~ "/v3/OS-FEDERATION/identity_providers/egi.eu/protocols/openid/auth">
-        Authtype oauth20
-        Require valid-user
-   </Location>
-
-   <Location ~ "/v3/OS-FEDERATION/identity_providers/other_idp/protocols/openid/auth">
-        Authtype oauth20
-        Require valid-user
-   </Location>
-   ```
-
-#### Horizon configuration
-
-In your Horizon configuration, set the list of providers and their mappings:
-
-```python
-# this is the list that will show up in the dropdown menu
-WEBSSO_CHOICES = (
-    ("credentials", _("Keystone Credentials")),
-    ("egi.eu", _("EGI Check-in")),
-    ("other-idp", _("Other IdP")),
-)
-
-# this maps the options above to keystone's idps and protocols
-WEBSSO_IDP_MAPPING = {
-    "egi.eu": ("egi.eu", "openid"),
-    "other-idp": ("other-idp.com", "openid")
-}
-```
-
-## Keystone Configuration
-
-Configure your `keystone.conf` to include in the `[auth]` section `openid` in
-the list of authentication methods:
+Once Apache is ready, you can configure keystone to support federation. In
+`keystone.conf`, include `openid` in the `[auth]` section as one of the
+authentication methods:
 
 ```ini
 [auth]
-
 # This may change in your installation
 # add openid to the list of the methods you support
 methods = password, token, openid
 ```
 
-Add a `[openid]` section as follows:
+Add an `[openid]` section as follows:
 
 ```ini
 [openid]
@@ -399,10 +168,10 @@ curl -L https://raw.githubusercontent.com/openstack/keystone/master/etc/sso_call
 
 <!-- markdownlint-enable line-length -->
 
-Now restart your Apache (and Keystone if running in uwsgi) so you can configure
-the Keystone Federation support.
+Now restart your Apache and so you can add EGI Check-in to the Keystone
+configuration.
 
-## Keystone Federation Support
+### egi.eu identity provider
 
 First, create a new `egi.eu` identity provider with remote id
 `https://aai-demo.egi.eu/auth/realms/egi`:
@@ -426,13 +195,15 @@ Check the name of the egi.eu domain name:
 $ openstack domain show -f value -c name $(openstack identity provider show -f value -c domain_id egi.eu)
 ```
 
-Set the name to egi.eu (if it was set to random auto-generated number):
+Set the name to egi.eu (if it was set to random auto-generated number), this
+will facilitate the transition from `aai-demo.egi.eu` to `aai.egi.eu` later on:
 
 ```shell
 $ openstack domain set --name egi.eu $(openstack identity provider show -f value -c domain_id egi.eu)
 ```
 
-Create a group and add a domain-wide role for auditing purposes (see below):
+Create a group and add a domain-wide role for auditing purposes (see
+[Users](../#federated-users)]):
 
 ```shell
 # Support for https://operations-portal.egi.eu/vo/view/voname/cloud.egi.eu
@@ -441,9 +212,9 @@ $ openstack role add --domain egi.eu --group egi-staff reader
 ```
 
 Every VO you want to support should be mapped to a local project. The `ops` VO
-is used by [EGI monitoring](../../../../internal/monitoring/) to ensure the correct
-functioning of your site. Create a group for this vo and add the group as a
-member of it:
+is used by [EGI monitoring](../../../../internal/monitoring/) to ensure the
+correct functioning of your site. Create a group for this vo and add the group
+as a member of it:
 
 ```shell
 # Support for https://operations-portal.egi.eu/vo/view/voname/ops
@@ -452,9 +223,9 @@ $ openstack role add --domain egi.eu --group ops --project <your local ops proje
 ```
 
 Now you can define the mapping of EGI Check-in users into the groups you just
-created and restrict with the `OIDC-eduperson_entitlement` attribute which users
-will be members of those groups. Substitute the group IDs to the adequate values
-for your deployment:
+created and restrict with the `OIDC-entitlements` attribute which users will be
+members of those groups. Substitute the group IDs to the adequate values for
+your deployment:
 
 ```shell
 $ cat mapping.egi.json
@@ -467,28 +238,28 @@ $ cat mapping.egi.json
                     "email": "{1}"
                 },
                 "group": {
-                    "id": "_ops_group_ID_"
+                    "id": "<ops_group_ID>"
                 }
             }
         ],
         "remote": [
             {
-                "type": "HTTP_OIDC_SUB"
+                "type": "OIDC-sub"
             },
             {
-                "type": "HTTP_OIDC_EMAIL"
+                "type": "OIDC-email"
             },
             {
-                "type": "HTTP_OIDC_ISS",
+                "type": "OIDC-iss",
                 "any_one_of": [
                     "https://aai-demo.egi.eu/auth/realms/egi"
                 ]
             },
             {
-                "type": "OIDC-eduperson_entitlement",
+                "type": "OIDC-entitlements",
                 "regex": true,
                 "any_one_of": [
-                    "^urn:mace:egi.eu:group:ops:role=vm_operator#aai.egi.eu$"
+                    "(?<![:\\w-])urn:egi\\.eu:group:ops:role=vm_operator#aai\\.egi\\.eu(?![:\\w-])"
                 ]
             }
         ]
@@ -501,28 +272,28 @@ $ cat mapping.egi.json
                     "email": "{1}"
             },
             "group": {
-                    "id": "_egi-staff_group_ID_"
+                    "id": "<egi-staff_group_ID>"
                 }
             }
         ],
         "remote": [
             {
-                "type": "HTTP_OIDC_SUB"
+                "type": "OIDC-sub"
             },
             {
-                "type": "HTTP_OIDC_EMAIL"
+                "type": "OIDC-email"
             },
             {
-                "type": "HTTP_OIDC_ISS",
+                "type": "OIDC-iss",
                 "any_one_of": [
                     "https://aai.egi.eu/auth/realms/egi"
                 ]
             },
             {
-                "type": "OIDC-eduperson_entitlement",
+                "type": "OIDC-entitlements",
                 "regex": true,
                 "any_one_of": [
-                    "^urn:mace:egi.eu:group:cloud.egi.eu:role=auditor#aai.egi.eu$"
+                    "(?<![:\\w-])urn:egi\\.eu:group:cloud\\.egi\\.eu:role=auditor#aai\\.egi\\.eu(?![:\\w-])"
                 ]
             }
         ]
@@ -530,8 +301,8 @@ $ cat mapping.egi.json
 ]
 ```
 
-{{% alert title="Note" color="Info" %}} Note the use of the `HTTP_OIDC_EMAIL` in
-the mapping will allow to store the user's email in your local
+{{% alert title="Note" color="Info" %}} Note the use of the `OIDC-email` in the
+mapping will allow to store the user's email in your local
 database.{{% /alert %}}
 
 Create the mapping in Keystone:
@@ -557,62 +328,6 @@ $ openstack federation protocol create \
 ```
 
 Keystone is now ready to accept EGI Check-in credentials.
-
-### VO auditing
-
-Sometimes it is easy to leave behind Virtual Machines that are no longer used,
-consuming unnecessary resources. Owners of unused VMs should be notified to
-check whether occupied resources can be freed.
-
-EGI Check-in users get an `ePUID` (i.e. a long hash ending in `@egi.eu`) which
-are translated into local OpenStack user IDs. When VMs are created the owner of
-the VM is set to the OpenStack user ID instead of the `ePUID`. However, only the
-`ePUID` is linked to the user email in order for the user to be notified. The
-mapping between OpenStack user IDs and `ePUIDs` is shown with:
-
-```shell
-$ openstack user list
-```
-
-Problem is that regular users will not have the permissions to execute the
-command above. The steps above to configure a mapping for the `cloud.egi.eu` VO
-grant access to selected staff at EGI.eu to execute the command, using the
-default keystone policy:
-
-```json
- "identity:list_users": "(role:reader and system_scope:all) or (role:reader and domain_id:%(target.domain_id)s)"
-```
-
-This has been tested in production on OpenStack Ussuri thanks to the
-collaboration between EGI.eu and IISAS-Fedcloud. It should also work with newer
-versions of OpenStack.
-
-EGI.eu staff belonging to the `cloud.egi.eu` VO having the auditor role should
-use the below setup to get the OpenStack user list:
-
-```shell
-export OS_INTERFACE=public
-# get OS_AUTH_URL with "fedcloud site env --vo <vo> --site <site>"
-export OS_AUTH_URL=https://cloud.ui.savba.sk:5000/v3
-export OS_USERNAME=<ePUID> # get it from https://aai.egi.eu/
-export OS_IDENTITY_PROVIDER=egi.eu
-export OS_AUTH_TYPE=v3oidcaccesstoken
-export OS_PROTOCOL=openid
-export OS_IDENTITY_API_VERSION=3
-# get OS_ACCESS_TOKEN following https://docs.egi.eu/users/aai/check-in/obtaining-tokens/
-export OS_ACCESS_TOKEN=<token>
-export OS_DOMAIN_NAME=egi.eu
-
-$ openstack user list
-```
-
-With this configuration EGI.eu staff is able to proactively notify creators of
-long-running VMs that may not be making an effective use of the cloud resources.
-
-### Additional VOs
-
-To configure additional VOs please follow steps in the
-[VO Configuration guide](../vo-config/).
 
 ## Horizon Configuration
 
@@ -659,10 +374,10 @@ $ openstack --os-auth-url https://<your keystone endpoint>/v3 \
 
 <!-- markdownlint-enable line-length -->
 
-## Moving to EGI Check-in production instance
+## Move to EGI Check-in production instance
 
-Once tests in the development instance of Check-in are successful, you can move
-to the production instance. Go to
+Once tests in the demo instance of Check-in are successful, you can move to the
+production instance. Go to
 [EGI Federation Registry](https://aai.egi.eu/federation) and submit a Service
 Request for the production instance of EGI Check-in. After the approval of the
 request, you will need to update your configuration as follows:
@@ -673,7 +388,7 @@ request, you will need to update your configuration as follows:
   openstack identity provider set --remote-id https://aai.egi.eu/auth/realms/egi egi.eu
   ```
 
-- Update the `HTTP_OIDC_ISS` filter in your mappings, e.g.:
+- Update the `OIDC-iss` filter in your mappings, e.g.:
 
   ```shell
   sed -i 's/aai-demo.egi.eu/aai.egi.eu/' mapping.egi.json
@@ -681,9 +396,7 @@ request, you will need to update your configuration as follows:
   ```
 
 - Update Apache configuration to use `aai.egi.eu` instead of `aai-demo.egi.eu`,
-  if you have multiple OIDC providers, you should as well update the providers
-  metadata and ESACO configuration. For the basic Apache configuration you
-  should set these values:
+  mainly this should be setting these values:
 
   ```ApacheConf
   OIDCProviderMetadataURL https://aai.egi.eu/auth/realms/egi/.well-known/openid-configuration
@@ -699,3 +412,125 @@ reconfiguration request through the
 
 Once `ops` VO is working, you can include any further VOs you want to support as
 documented in the [VO Configuration guide](../vo-config).
+
+## Optional: multiple OIDC providers
+
+If your OpenStack deployment needs to support multiple identity providers
+(besides EGI Check-in) you will need to configure:
+
+- configure `mod_auth_openidc` to support
+  [multiple providers](https://github.com/zmartzone/mod_auth_openidc/wiki/Multiple-Providers#discovery)
+  so the Horizon access works, and
+- Add [`mod_oauth2`](https://github.com/OpenIDC/mod_oauth2) for enabling access
+  through CLI/API with EGI tokens.
+
+### `mod_auth_openidc` configuration
+
+First, create a directory to host each of the providers configuration, in our
+case we will use `/var/lib/apache2/oidc/metadata`, but adapt this to your
+specific needs. Ensure this directory is writeable by the user running apache:
+
+```shell
+mkdir -p /var/lib/apache2/oidc/metadata
+chown -R www-data:www-data /var/lib/apache2/oidc/metadata
+```
+
+Set in your Apache configuration the `OIDCMetadataDir` pointing to that
+directory
+
+```ApacheConf
+OIDCMetadataDir /var/lib/apache2/oidc/metadata
+```
+
+You may remove the `OIDCProviderMetadataURL`, `OIDCClientID` and
+`OIDCClientSecret` options from the Apache configuration as these will be now
+set in new files created in the metadata directory. For every provider you will
+support, you need to create 3 files:
+
+1. `<urlencoded-issuer-value-with-https-prefix-and-trailing-slash-stripped>.provider`
+   with the OpenID Connect Discovery OP JSON metadata. The easiest way to create
+   this file is getting its content from the OIDC server itself. For EGI
+   Check-in:
+
+   ```shell
+   curl https://aai.egi.eu/auth/realms/egi/.well-known/openid-configuration > \
+        /var/lib/apache2/oidc/metadata/aai.egi.eu%2Fauth%2Frealms%2Fegi.provider
+   ```
+
+1. `<urlencoded-issuer-value-with-https-prefix-and-trailing-slash-stripped>.client`
+   with the client credentials. For EGI Check-in
+   (`aai.egi.eu%2Fauth%2Frealms%2Fegi.client`):
+
+   ```json
+   {
+     "client_id": "<your client id>",
+     "client_secret": "<your secret id>"
+   }
+   ```
+
+1. `<urlencoded-issuer-value-with-https-prefix-and-trailing-slash-stripped>.conf`
+   with any extra configuration for the provider. This may not be needed if all
+   your providers are similar. For example to specify the scopes to use for
+   Check-in, use a `aai.egi.eu%2Fauth%2Frealms%2Fegi.conf` as follows:
+
+   ```json
+   {
+     "scope": "openid email profile entitlements",
+     "pkce_method": "S256"
+   }
+   ```
+
+Now add for the providers you support new configuration in Apache to facilitate
+the use of the dashboard. This is for a configuration of an `egi.eu` identity
+provider with `openid` as protocol:
+
+```ApacheConf
+<Location ~ "/v3/auth/OS-FEDERATION/identity_providers/egi.eu/protocols/openid/websso">
+        AuthType openid-connect
+        # This is your Redirect URI with a new iss=<your idp iss> option added
+        OIDCDiscoverURL https://<your keystone endpoint>/v3/auth/OS-FEDERATION/websso/openid/redirect?iss=https%3A%2F%2Faai.egi.eu%2Fauth%2Frealms%2Fegi
+        # Ensure that the user is authenticated with the expected iss
+        Require claim iss:https://aai.egi.eu/auth/realms/egi
+        Require valid-user
+</Location>
+```
+
+### `mod_auth2` configuration
+
+`mod_auth2` will handle OAuth tokens when users hit your Keystone from API/CLI.
+It's available from
+[mod_auth2 GitHub repository](https://github.com/OpenIDC/mod_oauth2) and can be
+easily configured within your Apache config file by adding `AuthType oauth2` to
+the right location. For `egi.eu` identity provider:
+
+```ApacheConf
+<Location ~ "/identity/v3/OS-FEDERATION/identity_providers/egi.eu/protocols/openid/auth">
+        AuthType oauth2
+        OAuth2TargetPass prefix=OIDC-
+        OAuth2TokenVerify introspect https://aai.egi.eu/auth/realms/egi/protocol/openid-connect/token/introspect introspect.auth=client_secret_basic&client_id=<your_client_id>&client_secret=<your_client_secret>
+        # Require the entitlements scope to be present
+        Require oauth2_claim scope~.*entitlements.*
+</Location>
+```
+
+You should add similar entries for other identity providers that you need to
+support.
+
+### Horizon configuration
+
+In your Horizon configuration, set the list of providers and their mappings:
+
+```python
+# this is the list that will show up in the dropdown menu
+WEBSSO_CHOICES = (
+    ("credentials", _("Keystone Credentials")),
+    ("egi.eu", _("EGI Check-in")),
+    ("other-idp", _("Other IdP")),
+)
+
+# this maps the options above to keystone's idps and protocols
+WEBSSO_IDP_MAPPING = {
+    "egi.eu": ("egi.eu", "openid"),
+    "other-idp": ("other-idp.com", "openid")
+}
+```

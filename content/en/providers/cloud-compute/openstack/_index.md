@@ -6,6 +6,8 @@ description: >
   Integration with OpenStack
 ---
 
+<!-- cSpell:words Ussuri -->
+
 This section provides information on how to set up a Resource Centre providing
 cloud resources in the EGI infrastructure. Integration with FedCloud requires a
 _working OpenStack installation_ as a pre-requirement. EGI supports any recent
@@ -27,8 +29,8 @@ OpenStack services APIs:
 
 - [Authentication and authorization of EGI users](./aai) into your system is
   performed by configuring the native OpenID Connect support of Keystone.
-- EGI runs [catch-all components](./catch-all) -- cloud-info-provider, image-sync
-  and cASO/SSM -- information discovery, VM image synchronisation and
+- EGI runs [catch-all components](./catch-all) -- cloud-info-provider,
+  image-sync and cASO/SSM -- information discovery, VM image synchronisation and
   accounting.
 
 ![image](openstacksite.png)
@@ -141,3 +143,40 @@ properties:
   eu.egi.cloud.orchestrator.url: https://im.egi.eu/im
   eu.egi.cloud.orchestrator.user: __OPENID__XXXXXXredacted
 ```
+
+### VO auditing
+
+Regular users do not have the permissions to execute the `user list` command.
+The steps described in [Check-in configuration](./aai) to set a mapping for the
+`cloud.egi.eu` VO grants access to selected staff at EGI.eu to execute the
+command, using the default keystone policy:
+
+```json
+ "identity:list_users": "(role:reader and system_scope:all) or (role:reader and domain_id:%(target.domain_id)s)"
+```
+
+This has been tested in production on OpenStack Ussuri thanks to the
+collaboration between EGI.eu and IISAS-Fedcloud. It should also work with newer
+versions of OpenStack.
+
+EGI.eu staff belonging to the `cloud.egi.eu` VO having the auditor role should
+use the below setup to get the OpenStack user list:
+
+```shell
+export OS_INTERFACE=public
+# get OS_AUTH_URL with "fedcloud site env --vo <vo> --site <site>"
+export OS_AUTH_URL=https://cloud.ui.savba.sk:5000/v3
+export OS_USERNAME=<ePUID> # get it from https://aai.egi.eu/
+export OS_IDENTITY_PROVIDER=egi.eu
+export OS_AUTH_TYPE=v3oidcaccesstoken
+export OS_PROTOCOL=openid
+export OS_IDENTITY_API_VERSION=3
+# get OS_ACCESS_TOKEN following https://docs.egi.eu/users/aai/check-in/obtaining-tokens/
+export OS_ACCESS_TOKEN=<token>
+export OS_DOMAIN_NAME=egi.eu
+
+$ openstack user list
+```
+
+With this configuration EGI.eu staff is able to proactively notify creators of
+long-running VMs that may not be making an effective use of the cloud resources.
