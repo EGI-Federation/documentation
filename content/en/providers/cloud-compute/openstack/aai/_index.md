@@ -424,11 +424,11 @@ If your OpenStack deployment needs to support multiple identity providers
 - Add [`mod_oauth2`](https://github.com/OpenIDC/mod_oauth2) for enabling access
   through CLI/API with EGI tokens.
 
-#### `mod_auth_openidc` configuration
+### `mod_auth_openidc` configuration
 
 First, create a directory to host each of the providers configuration, in our
 case we will use `/var/lib/apache2/oidc/metadata`, but adapt this to your
-specific needs. Ensure this directory is writable by the user running apache:
+specific needs. Ensure this directory is writeable by the user running apache:
 
 ```shell
 mkdir -p /var/lib/apache2/oidc/metadata
@@ -495,7 +495,7 @@ provider with `openid` as protocol:
 </Location>
 ```
 
-#### `mod_auth2` configuration
+### `mod_auth2` configuration
 
 `mod_auth2` will handle OAuth tokens when users hit your Keystone from API/CLI.
 It's available from
@@ -516,7 +516,7 @@ the right location. For `egi.eu` identity provider:
 You should add similar entries for other identity providers that you need to
 support.
 
-#### Horizon configuration
+### Horizon configuration
 
 In your Horizon configuration, set the list of providers and their mappings:
 

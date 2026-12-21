@@ -6,6 +6,8 @@ description: >
   Integration with OpenStack
 ---
 
+<!-- cSpell:words Ussuri -->
+
 This section provides information on how to set up a Resource Centre providing
 cloud resources in the EGI infrastructure. Integration with FedCloud requires a
 _working OpenStack installation_ as a pre-requirement. EGI supports any recent
